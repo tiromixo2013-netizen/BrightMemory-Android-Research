@@ -95,3 +95,20 @@ The workflow `decompile-graphics-blueprints.yml` now extracts the exact original
 ### What this establishes — and what it does not
 
 This removes the need to guess the two global anchors for this exact library build. It does **not** yet prove the complete `FUObjectArray` traversal layout, every `FNamePool`/property offset, runtime reflection access, or generation of a valid game-matched `.usmap`. No runtime dumper has been injected and no game process has been read. The next implementation step is to validate the UE4.27 ARM64 object/property layout and build a read-only runtime reflection dumper using these verified anchors; only then can a game-specific mapping be emitted and checked against the recovered unversioned packages.
+
+
+## UE4.27 ARM64 runtime layout cross-checks from native constructors
+
+The static anchor report is now supplemented by instruction-level layout checks against the same exact `libUE4.so`:
+
+- `FUObjectArray::AllocateObjectPool` passes `this + 0x10` to `FChunkedFixedUObjectArray::PreAllocate`, confirming `FUObjectArray.ObjObjects = 0x10`.
+- The allocator reads `NumElements` at global-object offset `0x24`, i.e. `ObjObjects + 0x14`; chunk entries are advanced by `0x18`, confirming `FUObjectItem.Size = 0x18`.
+- `FNameEntry::GetDataOffset` returns `2`. `FNameEntryAllocator::Create` rounds each entry allocation to a 2-byte boundary, reads/writes the header at entry offset 0, and masks the low six header bits; this confirms the UE4.27 FName header data offset `2`, stride `2`, and length bit shift `6`.
+- `FNameEntryAllocator` accesses its block pointer array at `+0x40`; the singleton address is independently recovered from 25 constructor call sites.
+- `UObjectBase` constructor stores flags at `+0x8`, internal index at `+0xC`, class at `+0x10), and outer at `+0x20); `UObjectBase::AddObject` stores the FName at `+0x18`.
+- `UField` constructor initializes `Next` at `+0x28).
+- `UStruct` constructor confirms `SuperStruct=0x40`, `Children=0x48`, `ChildProperties=0x50), and `PropertiesSize=0x58).
+- `UEnum::Serialize` accesses its `TArray<TPair<FName,int64>>` at `+0x40).
+- `UFunction` constructor writes `FunctionFlags` at `+0xB0); the associated profile now uses `NumParams=0xB4`, `ParamSize=0xB6`, and the native function pointer slot at `0xD8`.
+
+These checks are why the profile uses the engine-specific layout rather than copying an unrelated game's offsets. The runtime dumper still has to prove the values against live objects before its output can be used to create a `.usmap`.
