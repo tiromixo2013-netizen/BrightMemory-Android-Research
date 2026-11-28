@@ -41,10 +41,10 @@ def decode_add_imm(insn: int):
 
 def parse_section(output: str, name: str):
     for line in output.splitlines():
-        if re.search(r"\]\\s+" + re.escape(name) + r"\s+", line):
+        if re.search(r"\]\s+" + re.escape(name) + r"\s+", line):
             m = re.search(
-                r"\]\\s+" + re.escape(name) +
-                r"\s+\\S+\\s+([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)",
+                r"\]\s+" + re.escape(name) +
+                r"\s+\S+\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)",
                 line
             )
             if m:
@@ -54,7 +54,7 @@ def parse_section(output: str, name: str):
 def parse_symbol(output: str, name: str):
     for line in output.splitlines():
         m = re.match(
-            r"\s*\\d+:\\s+([0-9a-fA-F]+)\\s+(\\d+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(.+?)\\s*$",
+            r"\s*\d+:\s+([0-9a-fA-F]+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.+?)\s*$",
             line
         )
         if m and m.group(7).strip() == name:
@@ -77,7 +77,7 @@ def main():
     symbols = run("readelf", "-Ws", str(args.library))
     sections = run("readelf", "-WS", str(args.library))
     notes = run("readelf", "-n", str(args.library))
-    build_match = re.search(r"Build ID:\\s*([0-9a-fA-F]+)", notes)
+    build_match = re.search(r"Build ID:\s*([0-9a-fA-F]+)", notes)
     build_id = build_match.group(1).lower() if build_match else None
     if build_id != EXPECTED_BUILD_ID:
         raise RuntimeError(f"Unexpected ELF BuildID: {build_id}")
