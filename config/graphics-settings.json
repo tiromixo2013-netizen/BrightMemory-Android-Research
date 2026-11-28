@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "project": "Bright Memory: Infinite Android graphics integration",
   "device_target": {
     "model": "Samsung Galaxy M14 4G",
@@ -17,8 +17,9 @@
     "upscale_preset",
     "amd_cas",
     "cas_sharpness",
-    "frame_generation",
-    "frame_pacing",
+    "fps_smooth_motion",
+    "afme_1_0",
+    "gles_frame_generation",
     "low_latency",
     "performance_hud"
   ],
@@ -60,7 +61,7 @@
       "status": "engine_scalability_setters_verified_full_visual_mapping_pending",
       "ui_control_defined": true,
       "expose_control": false,
-      "note": "Each tier must change actual shadow, view distance, effects, texture, foliage, shading and post-processing settings where supported; do not expose until visual validation."
+      "note": "Low/Medium/High/Very High/Ultra/Extreme must map to real supported view distance, shadows, effects, textures, foliage, shading and post-process settings; Extreme should target console-like effects only where the mobile build contains the required assets/features."
     },
     {
       "id": "render_scale",
@@ -81,27 +82,26 @@
       "options": [
         "SGSR1",
         "SGSR2",
-        "MWSR",
-        "FSR Lite",
+        "FSR Mobile",
         "Nearest",
         "Bilinear"
       ],
       "integration_point": "AddMobilePostProcessingPasses @ 0x78870c0; ISpatialUpscaler::AddDefaultUpscalePass @ 0x78fae30",
       "methods": {
-        "SGSR1": "official_UE4_27_source_verified_view_extension_and_RDG_spatial_upscaler; CVar r.Qualcomm.SGSR.Enabled; plugin absent from target libUE4.so strings",
-        "SGSR2": "official_UE4_27_source_verified_variants_2passNoAlpha_2pass_fs_taau_3pass; requires TAA_temporal_upsampling_and_project_configuration; plugin absent from target binary",
-        "MWSR": "algorithm_source_not_verified",
-        "FSR Lite": "not an official name verified; Mobile FSR plugin/CVars absent from target binary strings",
-        "Nearest": "custom_spatial_sampler_pass_required",
-        "Bilinear": "custom_spatial_sampler_pass_required"
+        "SGSR1": "retain_existing_project_SGSR1_path; target APK binary integration remains to be runtime-verified",
+        "SGSR2": "official_UE4_27_source_variant_requires_temporal_AA_motion_history_and_project_shader_integration",
+        "FSR Mobile": "mobile_tuned_FSR1_spatial_path; exact source/version and UE4.27 Android shader integration must be pinned",
+        "Nearest": "native_UE4_spatial_upscale_shader_mode_or_custom_RDG_sampler",
+        "Bilinear": "native_UE4_spatial_upscale_shader_mode_or_custom_RDG_sampler"
       },
-      "status": "official_SGSR1_and_SGSR2_sources_verified_not_built_into_target",
+      "status": "SGSR1_retained_SGSR2_and_FSR_Mobile_integration_required",
       "ui_control_defined": true,
       "expose_control": false,
       "integration_requirements": [
         "SGSR1: add official plugin to UE4.27.1+ project/engine and rebuild cooked shaders and libUE4.so",
         "SGSR2: choose UE4.27 2pass variant only after confirming temporal AA/motion-vector path and target Android packaging"
-      ]
+      ],
+      "note": "MWSR removed permanently. FSR Mobile is the requested label; do not substitute FSR 2.x or claim it is integrated before shader/runtime validation."
     },
     {
       "id": "upscale_sharpness",
@@ -158,34 +158,6 @@
       "expose_control": false
     },
     {
-      "id": "frame_generation",
-      "section": "Frame Generation",
-      "label": "Frame Generation",
-      "type": "enum",
-      "options": [
-        "Off",
-        "x2",
-        "x3",
-        "x4"
-      ],
-      "integration_point": "separate_interpolation_stage_before_present; requires real motion estimation/interpolation and frame pacing coordination",
-      "status": "blocked_no_UE4_27_Adreno610_compatible_FG_verified",
-      "expose_control": false,
-      "note": "Qualcomm Adreno Neural Fusion provides Frame Generation only in UE5 plugin branches (UE5.0–5.8), not UE4.27. Do not transplant UE5 plugin into this UE4.27 game.",
-      "ui_control_defined": true
-    },
-    {
-      "id": "frame_pacing",
-      "section": "Frame Pacing",
-      "label": "Frame Pacing",
-      "type": "boolean",
-      "integration_point": "FVulkanSwapChain::RenderThreadPacing @ 0x626acb8; FVulkanSwapChain::Present @ 0x626aea8; FAndroidPlatformRHIFramePacer::GetFramePace @ 0x67dac90; Swappy symbols present",
-      "status": "native_pacing_and_swappy_code_verified_controls_not_yet_exposed",
-      "ui_control_defined": true,
-      "expose_control": false,
-      "note": "SwappyGL exports alone do not prove Vulkan path uses Swappy; Vulkan Present has its own RenderThreadPacing path."
-    },
-    {
       "id": "low_latency",
       "section": "Latency",
       "label": "Low Latency",
@@ -195,11 +167,12 @@
         "On",
         "Ultra (No Queue)"
       ],
-      "integration_point": "Vulkan render/present synchronization; inspect queue depth and frame ownership before changing",
-      "status": "renderer_path_verified_safe_modes_not_implemented",
+      "integration_point": "active RHI render/present synchronization and queue depth; verify OpenGL ES and Vulkan separately",
+      "status": "renderer_path_identified_safe_modes_not_implemented",
       "safety": "never_insert_vkQueueWaitIdle_per_frame_or_force_zero_queue_without_validation",
       "ui_control_defined": true,
-      "expose_control": false
+      "expose_control": false,
+      "note": "Do not force zero queue or insert vkQueueWaitIdle/glFinish per frame. Expose only measured safe modes."
     },
     {
       "id": "performance_hud",
@@ -266,6 +239,42 @@
       "status": "native_limit_setting_path_verified_actual_supported_rates_need_runtime_check",
       "ui_control_defined": true,
       "expose_control": false
+    },
+    {
+      "id": "fps_smooth_motion",
+      "section": "Motion",
+      "label": "FPS Smooth Motion",
+      "type": "boolean",
+      "integration_point": "camera_reprojection_stage_using_valid_camera_pose_and_motion/depth_inputs; separate from frame-generation dispatch",
+      "status": "research_only_camera_reprojection_inputs_and_temporal_stability_not_yet_verified",
+      "expose_control": false,
+      "note": "This is camera reprojection/smoothing, not frame generation and not frame pacing. Do not synthesize extra frames or reuse the FG selector."
+    },
+    {
+      "id": "afme_1_0",
+      "section": "Frame Generation",
+      "label": "AFME 1.0",
+      "type": "boolean",
+      "integration_point": "Qualcomm Adreno Frame Motion Engine 1.0 integration; x2 output only",
+      "status": "blocked_until_UE4_27_Adreno610_compatible_AFME1_runtime_API_and_license_verified",
+      "expose_control": false,
+      "note": "On/Off only; when enabled it is x2 only. Never show x3/x4 for AFME 1.0."
+    },
+    {
+      "id": "gles_frame_generation",
+      "section": "Frame Generation",
+      "label": "GLES Frame Generation",
+      "type": "enum",
+      "options": [
+        "Off",
+        "x2",
+        "x3",
+        "x4"
+      ],
+      "integration_point": "independent OpenGL ES interpolation hook; separate from AFME 1.0 and camera reprojection",
+      "status": "algorithm_source_and_motion_depth_inputs_not_yet_verified",
+      "expose_control": false,
+      "note": "Must generate real intermediate frames using a compatible GLES algorithm and valid motion/depth data. No frame duplication, fake counters, or AFME aliasing."
     }
   ],
   "verified_binary_evidence": {
@@ -301,13 +310,16 @@
   },
   "implementation_policy": {
     "one_unified_settings_menu": true,
-    "frame_generation_section_after_frame_pacing": true,
+    "fps_smooth_motion_separate_from_frame_generation": true,
+    "afme_1_0_x2_only": true,
+    "gles_frame_generation_supports_x2_x3_x4": true,
+    "no_frame_pacing_control": true,
     "performance_hud_section_last": true,
     "hide_unimplemented_controls": true,
     "never_claim_algorithm_support_from_repository_readme_alone": true,
     "do_not_modify_or_repack_original_game_until_native_hook_and_ABI_are_validated": true
   },
-  "implementation_note": "Schema corrected to the user's final 12-section order. This is configuration/specification only; it does not implement native hooks, renderer passes, shaders, or a modified APK.",
+  "implementation_note": "Updated to the user's 2026-11-28 decisions: MWSR removed; SGSR1 retained; SGSR2 and FSR Mobile added; Nearest/Bilinear retained; FPS Smooth Motion camera reprojection is separate from FG; AFME 1.0 is On/Off and x2 only; independent GLES Frame Generation supports x2/x3/x4; Frame Pacing removed. This remains a specification until native hooks, shaders, build and device runtime are verified.",
   "integration_constraints": [
     "The game binary identifies its build source path as UE4.27Plus; exact engine patch version still needs confirmation.",
     "Target libUE4.so does not contain SGSR1, SGSR2, or Mobile FSR plugin CVar strings searched; plugin integration is not already present.",
