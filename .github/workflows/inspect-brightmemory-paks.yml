@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   inspect:
@@ -20,44 +21,28 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y curl p7zip-full unzip cargo binutils file
-          curl -fsSL https://rclone.org/install.sh | sudo bash
-          rclone version
           cargo install --git https://github.com/trumank/repak --locked --no-default-features repak_cli
 
-      - name: Recover original APK from MEGA
-        env:
-          MEGA_EMAIL: ${{ secrets.MEGA_EMAIL }}
-          MEGA_PASSWORD: ${{ secrets.MEGA_PASSWORD }}
-          MEGA_2FA: ${{ secrets.MEGA_2FA }}
+      - name: Recover original APK from existing GitHub artifact parts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: downloaded-apk-part-*
+          path: work/downloaded-parts
+          merge-multiple: true
+          run-id: 45728055093
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reassemble and validate original APK
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${MEGA_EMAIL:-}" && test -n "${MEGA_PASSWORD:-}"
-          export RCLONE_CONFIG_MEGA_TYPE=mega
-          export RCLONE_CONFIG_MEGA_USER="$MEGA_EMAIL"
-          export RCLONE_CONFIG_MEGA_PASS="$(rclone obscure "$MEGA_PASSWORD")"
-          if [[ -n "${MEGA_2FA:-}" ]]; then export RCLONE_CONFIG_MEGA_2FA="$MEGA_2FA"; fi
-          mkdir -p work/wrappers work/parts work/apk work/paks-data work/paks-main work/report work/engine
-          rclone lsf mega: --recursive --files-only > work/report/mega-files.txt
-          mapfile -t candidates < <(grep -E '(^|/)(brightmemory-part-0[0-5]\.zip|downloaded-package\.part-0[0-5])$' work/report/mega-files.txt | sort -V)
-          if [[ ${#candidates[@]} -ne 6 ]]; then
-            echo "Expected six MEGA part files; found ${#candidates[@]}." >&2
-            cat work/report/mega-files.txt
+          mkdir -p work/apk work/paks-data work/paks-main work/report work/engine
+          mapfile -t rawparts < <(find work/downloaded-parts -type f -name 'downloaded-package.part-0[0-5]' | sort -V)
+          if [[ "${#rawparts[@]}" -ne 6 ]]; then
+            echo "Expected six existing GitHub artifact parts; found ${#rawparts[@]}." >&2
+            find work/downloaded-parts -type f -printf '%p %s bytes\\n'
             exit 2
           fi
-          for remote in "${candidates[@]}"; do
-            name="${remote##*/}"
-            rclone copyto "mega:$remote" "work/wrappers/$name"
-            if [[ "$name" == *.zip ]]; then
-              member="$(7z -slt "work/wrappers/$name" | sed -n 's/^Path = //p' | grep -vE '^(work/|$)' | head -n 1)"
-              test -n "$member"
-              7z x -so "work/wrappers/$name" "$member" > "work/parts/${name%.zip}.raw"
-            else
-              cp "work/wrappers/$name" "work/parts/$name"
-            fi
-          done
-          mapfile -t rawparts < <(find work/parts -maxdepth 1 -type f | sort -V)
-          test "${#rawparts[@]}" -eq 6
           cat "${rawparts[@]}" > work/apk/brightmemory-original.apk
           sha256sum work/apk/brightmemory-original.apk | tee work/report/apk-sha256.txt
           unzip -t work/apk/brightmemory-original.apk > work/report/apk-integrity.txt
@@ -84,7 +69,7 @@ jobs:
           unzip -p "$APK" assets/main.obb.png > work/apk/main-obb.zip
           7z x -y -owork/paks-data work/apk/assets-data.zip '*.pak' > work/report/extract-data-paks.txt
           7z x -y -owork/paks-main work/apk/main-obb.zip '*.pak' > work/report/extract-main-pak.txt
-          find work/paks-data work/paks-main -type f -name '*.pak' -printf '%p %s bytes\n' | sort > work/report/pak-files.txt
+          find work/paks-data work/paks-main -type f -name '*.pak' -printf '%p %s bytes\\n' | sort > work/report/pak-files.txt
           test "$(find work/paks-data work/paks-main -type f -name '*.pak' | wc -l)" -ge 1
 
       - name: Parse Pak indexes and enumerate game assets
