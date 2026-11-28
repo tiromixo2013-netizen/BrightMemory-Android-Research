@@ -41,10 +41,10 @@ def decode_add_imm(insn: int):
 
 def parse_section(output: str, name: str):
     for line in output.splitlines():
-        if re.search(r"\\]\\s+" + re.escape(name) + r"\\s+", line):
+        if re.search(r"\]\\s+" + re.escape(name) + r"\s+", line):
             m = re.search(
-                r"\\]\\s+" + re.escape(name) +
-                r"\\s+\\S+\\s+([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)",
+                r"\]\\s+" + re.escape(name) +
+                r"\s+\\S+\\s+([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)",
                 line
             )
             if m:
@@ -54,7 +54,7 @@ def parse_section(output: str, name: str):
 def parse_symbol(output: str, name: str):
     for line in output.splitlines():
         m = re.match(
-            r"\\s*\\d+:\\s+([0-9a-fA-F]+)\\s+(\\d+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(.+?)\\s*$",
+            r"\s*\\d+:\\s+([0-9a-fA-F]+)\\s+(\\d+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(.+?)\\s*$",
             line
         )
         if m and m.group(7).strip() == name:
@@ -156,7 +156,7 @@ def main():
         ],
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2) + "\\n")
+    args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
 
 if __name__ == "__main__":
