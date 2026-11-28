@@ -1,0 +1,89 @@
+name: Build Bright Memory Android reflection dumper
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experimental/minimal-sgsr1-cas]
+    paths:
+      - 'engine-extension/tools/ue4dumper/**'
+      - '.github/workflows/build-brightmemory-reflection-dumper.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out project profile
+        uses: actions/checkout@v4
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "ndk;25.1.8937393"
+
+      - name: Fetch pinned Android UE4 dumper source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone https://github.com/AndnixSH/AndUE4Dumper.git upstream
+          git -C upstream checkout 9117f899e39ecb70c209634afb2b89df84a39d37
+          cp engine-extension/tools/ue4dumper/BrightMemoryProfile.h \
+            upstream/AndUE4Dumper/source/src/Core/GameProfiles/Games/BrightMemoryProfile.h
+
+      - name: Configure Bright Memory in-process profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("upstream/AndUE4Dumper/source/src/library.cpp")
+          s = p.read_text()
+          start = s.index('#include "Core/GameProfiles/Games/PES.h"')
+          end = s.index('// increase if needed', start)
+          s = s[:start] + '#include "Core/GameProfiles/Games/BrightMemoryProfile.h"\n\n' + s[end:]
+          s = re.sub(
+              r'IGameProfile \\*UE_Games\\[\\]\\s*\\{.*?\\};',
+              'IGameProfile *UE_Games[] { new BrightMemoryProfile() };',
+              s,
+              count=1,
+              flags=re.S,
+          )
+          s = re.sub(
+              r'DumpArgs dumperArgs = \\{.*?\\};',
+              'DumpArgs dumperArgs = { "", "", false, false, false, true, true };',
+              s,
+              count=1,
+          )
+          if 'new BrightMemoryProfile()' not in s:
+              raise SystemExit("BrightMemory profile registration failed")
+          if 'false, false, false, true, true' not in s:
+              raise SystemExit("Safe header-only dump flags were not applied")
+          p.write_text(s)
+          PY
+
+      - name: Build in-process ARM64 dumper library
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd upstream/AndUE4Dumper
+          "$ANDROID_HOME/ndk/25.1.8937393/ndk-build" \
+            NDK_PROJECT_PATH=. \
+            NDK_APPLICATION_MK=./Application.mk \
+            APP_ABI=arm64-v8a
+          test -s libs/arm64-v8a/libUE4Dump3r.so
+          file libs/arm64-v8a/libUE4Dump3r.so
+          readelf -h libs/arm64-v8a/libUE4Dump3r.so | grep -E 'Class:|Machine:'
+
+      - name: Upload ARM64 reflection dumper
+        uses: actions/upload-artifact@v4
+        with:
+          name: brightmemory-v1.34-reflection-dumper-arm64
+          path: upstream/AndUE4Dumper/libs/arm64-v8a/libUE4Dump3r.so
+          retention-days: 14
