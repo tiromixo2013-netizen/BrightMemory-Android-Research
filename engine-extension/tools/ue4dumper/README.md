@@ -56,3 +56,27 @@ test it.
 The diagnostic build is not the graphics-modified game. It is only a tool to
 collect runtime reflection data. The library has been cross-compiled for
 ARM64, but the in-process dump has not yet been run on a physical device.
+
+
+## Side-by-side diagnostic package
+
+A second workflow renames the diagnostic package ID from `com.FYQD.BMI` to
+`com.FYQD.BMD` (same-length manifest/resource/dex string replacement), then
+re-aligns and signs it. This allows it to be installed alongside the original
+app rather than uninstalling the user's existing installation.
+
+Workflow:
+`.github/workflows/build-brightmemory-reflection-side-by-side-apk.yml`
+
+Artifact:
+`brightmemory-v1.34-reflection-side-by-side-apk`
+
+The workflow verifies the resulting manifest package ID and APK v2/v3 signatures.
+The app has not yet been launched on a physical device, so runtime dump success
+is not yet established.
+
+Expected output after launch and the dumper's 20-second delay:
+`/storage/emulated/0/Android/data/com.FYQD.BMD/files/UE4Dumper/Headers`
+
+The output directory is app-specific and is created by the dumper itself. Zip
+the `Headers` folder and provide it for the next mapping-conversion stage.
