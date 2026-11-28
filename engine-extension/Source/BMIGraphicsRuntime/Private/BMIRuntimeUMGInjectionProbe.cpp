@@ -50,7 +50,7 @@ namespace
             Marker->SetText(FText::FromString(
                 TEXT("[TEST] Runtime UMG row injected into original graphics list")));
             Marker->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.35f, 1.0f)));
-            FSlateFontInfo Font = Marker->GetFont();
+            FSlateFontInfo Font = Marker->Font;
             Font.Size = 18;
             Marker->SetFont(Font);
             Marker->SetAutoWrapText(true);
