@@ -1,0 +1,116 @@
+name: Build Bright Memory v1.34 reflection diagnostic APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experimental/minimal-sgsr1-cas]
+    paths:
+      - '.github/workflows/build-brightmemory-reflection-diagnostic-apk.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;35.0.0"
+          sudo apt-get update
+          sudo apt-get install -y patchelf zip
+
+      - name: Download original APK parts
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 45728055093
+          pattern: downloaded-apk-part-*
+          path: parts
+          merge-multiple: true
+
+      - name: Reassemble and verify original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find parts -maxdepth 1 -type f -name 'downloaded-package.part-*' | wc -l)" -eq 6
+          cat parts/downloaded-package.part-* > BrightMemory-v1.34.apk
+          echo "c35b05ac7b19fd087844de2b6261d33fbe103a6a5714c5e42d6101fab07881e4  BrightMemory-v1.34.apk" | sha256sum -c -
+
+      - name: Download built ARM64 in-process reflection dumper
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46172964840
+          name: brightmemory-v1.34-reflection-dumper-arm64
+          path: dumper
+
+      - name: Inject dumper as a delayed libUE4 dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p patched/lib/arm64-v8a
+          unzip -p BrightMemory-v1.34.apk lib/arm64-v8a/libUE4.so > patched/lib/arm64-v8a/libUE4.so
+          cp dumper/libUE4Dump3r.so patched/lib/arm64-v8a/libUE4Dump3r.so
+          patchelf --add-needed libUE4Dump3r.so patched/lib/arm64-v8a/libUE4.so
+          readelf -d patched/lib/arm64-v8a/libUE4.so | grep 'Shared library: \\[libUE4Dump3r.so\\]'
+          readelf -h patched/lib/arm64-v8a/libUE4.so | grep -E 'Class:|Machine:'
+
+      - name: Repack only the native library entries
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp BrightMemory-v1.34.apk BrightMemory-v1.34-Reflection-Diagnostic-raw.apk
+          touch patched/lib/arm64-v8a/libUE4.so patched/lib/arm64-v8a/libUE4Dump3r.so
+          (cd patched && zip -0 -u ../BrightMemory-v1.34-Reflection-Diagnostic-raw.apk \
+            lib/arm64-v8a/libUE4.so lib/arm64-v8a/libUE4Dump3r.so)
+          unzip -p BrightMemory-v1.34-Reflection-Diagnostic-raw.apk lib/arm64-v8a/libUE4.so \
+            > verify-libUE4.so
+          readelf -d verify-libUE4.so | grep 'Shared library: \\[libUE4Dump3r.so\\]'
+          unzip -t BrightMemory-v1.34-Reflection-Diagnostic-raw.apk | tail -n 2
+
+      - name: Align and sign diagnostic APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -p -f 4 \
+            BrightMemory-v1.34-Reflection-Diagnostic-raw.apk \
+            BrightMemory-v1.34-Reflection-Diagnostic-aligned.apk
+          keytool -genkeypair -v \
+            -keystore diagnostic-signing.jks \
+            -storepass diagnostic-pass \
+            -keypass diagnostic-pass \
+            -alias brightmemory-diagnostic \
+            -dname "CN=BrightMemory Diagnostic" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks diagnostic-signing.jks \
+            --ks-pass pass:diagnostic-pass \
+            --key-pass pass:diagnostic-pass \
+            --out BrightMemory-v1.34-Reflection-Diagnostic.apk \
+            BrightMemory-v1.34-Reflection-Diagnostic-aligned.apk
+          "$BUILD_TOOLS/zipalign" -c -p 4 BrightMemory-v1.34-Reflection-Diagnostic.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose BrightMemory-v1.34-Reflection-Diagnostic.apk
+          "$BUILD_TOOLS/aapt" dump badging BrightMemory-v1.34-Reflection-Diagnostic.apk | head -n 2
+
+      - name: Upload reflection diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: brightmemory-v1.34-reflection-diagnostic-apk
+          path: BrightMemory-v1.34-Reflection-Diagnostic.apk
+          retention-days: 14
