@@ -50,7 +50,7 @@ jobs:
           s = s[:start] + '#include "Core/GameProfiles/Games/BrightMemoryProfile.h"\n\n' + s[end:]
           array_start = s.index('IGameProfile *UE_Games[]')
           array_end = s.index('int UE_GamesCount', array_start)
-          s = s[:array_start] + 'IGameProfile *UE_Games[] { new BrightMemoryProfile() };\\n\\n' + s[array_end:]
+          s = s[:array_start] + 'IGameProfile *UE_Games[] { new BrightMemoryProfile() };\n\n' + s[array_end:]
           old_args = 'DumpArgs dumperArgs = { "", "", false, true, true, true, true };'
           new_args = 'DumpArgs dumperArgs = { "", "", false, false, false, true, true };'
           if old_args not in s:
