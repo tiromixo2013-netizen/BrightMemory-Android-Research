@@ -1,0 +1,109 @@
+name: Build Bright Memory side-by-side reflection diagnostic APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experimental/minimal-sgsr1-cas]
+    paths:
+      - '.github/workflows/build-brightmemory-reflection-side-by-side-apk.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  rename-and-sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android build tools
+        run: sdkmanager "build-tools;35.0.0"
+
+      - name: Download signed diagnostic APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46173113198
+          name: brightmemory-v1.34-reflection-diagnostic-apk
+          path: input
+
+      - name: Rename app ID without changing string lengths
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="input/BrightMemory-v1.34-Reflection-Diagnostic.apk"
+          test -s "$APK"
+          mkdir -p patch
+          python3 - "$APK" <<'PY'
+          import sys, zipfile, pathlib
+          source = pathlib.Path(sys.argv[1])
+          old = b"com.FYQD.BMI"
+          new = b"com.FYQD.BMD"  # same byte length; side-by-side diagnostic package
+          old16 = old.decode().encode("utf-16le")
+          new16 = new.decode().encode("utf-16le")
+          targets = ["AndroidManifest.xml", "resources.arsc"]
+          with zipfile.ZipFile(source) as z:
+              targets += [n for n in z.namelist()
+                          if n.startswith("classes") and n.endswith(".dex")]
+              patched = []
+              for name in targets:
+                  try:
+                      data = z.read(name)
+                  except KeyError:
+                      continue
+                  changed = data.replace(old, new).replace(old16, new16)
+                  if changed != data:
+                      out = pathlib.Path("patch") / name
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      out.write_bytes(changed)
+                      patched.append(name)
+          if "AndroidManifest.xml" not in patched:
+              raise SystemExit("Manifest package string was not found; refusing to rename")
+          pathlib.Path("patch/changed-files.txt").write_text("\n".join(patched) + "\n")
+          print("Patched entries:", *patched, sep="\n- ")
+          PY
+          while IFS= read -r entry; do
+            touch "patch/$entry"
+          done < patch/changed-files.txt
+          (cd patch && zip -0 -u "../$APK" $(cat changed-files.txt))
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 2
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.FYQD.BMD'"
+
+      - name: Align and sign side-by-side APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -p -f 4 \
+            input/BrightMemory-v1.34-Reflection-Diagnostic.apk \
+            BrightMemory-v1.34-Reflection-SideBySide-aligned.apk
+          keytool -genkeypair -v \
+            -keystore side-by-side-signing.jks \
+            -storepass diagnostic-pass \
+            -keypass diagnostic-pass \
+            -alias brightmemory-side-by-side \
+            -dname "CN=BrightMemory SideBySide Diagnostic" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks side-by-side-signing.jks \
+            --ks-pass pass:diagnostic-pass \
+            --key-pass pass:diagnostic-pass \
+            --out BrightMemory-v1.34-Reflection-SideBySide.apk \
+            BrightMemory-v1.34-Reflection-SideBySide-aligned.apk
+          "$BUILD_TOOLS/zipalign" -c -p 4 BrightMemory-v1.34-Reflection-SideBySide.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose BrightMemory-v1.34-Reflection-SideBySide.apk
+          "$BUILD_TOOLS/aapt" dump badging BrightMemory-v1.34-Reflection-SideBySide.apk | grep -F "package: name='com.FYQD.BMD'"
+
+      - name: Upload side-by-side reflection diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: brightmemory-v1.34-reflection-side-by-side-apk
+          path: BrightMemory-v1.34-Reflection-SideBySide.apk
+          compression-level: 0
+          retention-days: 14
