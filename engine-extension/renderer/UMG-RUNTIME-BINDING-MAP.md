@@ -70,3 +70,19 @@ runtime verification have succeeded. Likewise, the API's presence does not
 make unavailable renderer passes (SGSR1 adapter, AMD CAS, GLES frame
 generation) operational; their existing capability gates must remain closed
 until their implementations are compiled and validated.
+
+
+## Confirmed v1.34 source-asset findings
+
+A read-only extraction and recovery pass now verified the original Android graphics UI. See [ORIGINAL-UI-REVERSE-ENGINEERING.md](ORIGINAL-UI-REVERSE-ENGINEERING.md) for provenance, widget counts, layout metadata, original CVars, and the save-system imports.
+
+Confirmed original option sets:
+
+- Android FPS widget: 45 / 60 / 90 / 120 via `t.maxfps`.
+- Screen content scale: 0, 0.75, 0.85, 1.0, 1.2, 1.35, 1.5 via `r.MobileContentScaleFactor`.
+- Shadows: `r.ShadowQuality` 0 / 1.
+- Mobile SSAO: `r.Mobile.AmbientOcclusionQuality` 0 / 1.
+
+The original row widgets use `AsyncLoadGameFromSlot`, `AsyncSaveGameToSlot`, and `ExecuteConsoleCommand`, with `UserSave` fields `Windows_FPSLimb`, `Windows_Screen`, `Windows_Shadows`, and `Windows_SSAOs`. The parent settings page has an existing Graphics button and `Seting_WidgetSwitcher`; the graphics page has a bound `ScrollBoxs`.
+
+The recovery workflow successfully emitted editor-loadable uncooked copies and widget-tree sidecars for the six target Blueprints. This is reverse-engineering evidence only: the ScrollBox child order and semantic Blueprint node wiring are not fully reconstructed, the original packages are unversioned and still need a matching UE4.27.2 `.usmap` (or exact editor project), and no modified Android APK has been cooked or tested. Keep the integration boundary above in force.
