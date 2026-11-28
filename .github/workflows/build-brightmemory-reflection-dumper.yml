@@ -18,13 +18,12 @@ jobs:
       - name: Check out project profile
         uses: actions/checkout@v4
 
-      - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-
       - name: Install pinned NDK
         shell: bash
         run: |
           set -euo pipefail
+          command -v sdkmanager
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager "ndk;25.1.8937393"
 
       - name: Fetch pinned Android UE4 dumper source
