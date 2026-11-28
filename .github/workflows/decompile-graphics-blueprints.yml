@@ -79,12 +79,12 @@ jobs:
           mkdir -p inspection/blueprints inspection/logs
           project="parser/src/UE4Decompiler.Cli/UE4Decompiler.Cli.csproj"
           assets=(
-            "/Game/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_UMG"
-            "/Game/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Shadows"
-            "/Game/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_SSAO"
-            "/Game/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_FPSLimb_Android"
-            "/Game/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Screen"
-            "/Game/UISystem_BMI/Menu/MainMenu/Two/BMI_Menu_Seting_UMG"
+            "UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_UMG"
+            "UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Shadows"
+            "UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_SSAO"
+            "UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_FPSLimb_Android"
+            "UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Screen"
+            "UISystem_BMI/Menu/MainMenu/Two/BMI_Menu_Seting_UMG"
           )
           failed=0
           for asset in "${assets[@]}"; do
