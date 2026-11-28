@@ -67,7 +67,10 @@ jobs:
           set -euo pipefail
           git clone https://github.com/ODModdingHub/UE4Decompiler.git parser
           git -C parser checkout d52ae0edd95c3289363c0dea213e35fa64393bb7
-          dotnet build parser/src/UE4Decompiler.Cli/UE4Decompiler.Cli.csproj -c Release
+          project="parser/src/UE4Decompiler.Cli/UE4Decompiler.Cli.csproj"
+          # CUE4Parse loads this transitive runtime assembly while mounting UE4 PAK indexes.
+          dotnet add "$project" package CommunityToolkit.HighPerformance --version 8.4.0
+          dotnet build "$project" -c Release
 
       - name: Decompile original graphics Blueprint bytecode
         shell: bash
@@ -87,8 +90,11 @@ jobs:
           for asset in "${assets[@]}"; do
             name="${asset##*/}"
             echo "===== $name =====" | tee "inspection/logs/$name.log"
-            dotnet run --project "$project" -c Release --no-build -- graph paks "$asset" --engine 4.27 --format pseudo -o "inspection/blueprints/$name.pseudo.txt" >> "inspection/logs/$name.log" 2>&1
-            code=$?
+            if dotnet run --project "$project" -c Release --no-build -- graph paks "$asset" --engine 4.27 --format pseudo -o "inspection/blueprints/$name.pseudo.txt" >> "inspection/logs/$name.log" 2>&1; then
+              code=0
+            else
+              code=$?
+            fi
             echo "EXIT_CODE=$code" >> "inspection/logs/$name.log"
             if [ "$code" -eq 0 ] && [ -s "inspection/blueprints/$name.pseudo.txt" ]; then
               echo "DECOMPILE_OK: $name" | tee -a inspection/logs/status.txt
