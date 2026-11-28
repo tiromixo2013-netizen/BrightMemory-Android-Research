@@ -73,6 +73,52 @@ jobs:
           find work/paks-data work/paks-main -type f -name '*.pak' -printf '%p %s bytes\n' | sort > work/report/pak-files.txt
           test "$(find work/paks-data work/paks-main -type f -name '*.pak' | wc -l)" -ge 1
 
+      - name: Extract Android UE4 runtime for engine and reflection analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work/engine
+          APK=work/apk/brightmemory-original.apk
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libUE4\\.so        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work/report/pak-indexes
+          while IFS= read -r pak; do
+            base="$(basename "$pak")"
+            echo "===== $pak =====" >> work/report/pak-info.txt
+            repak info "$pak" >> work/report/pak-info.txt 2>&1
+            repak list "$pak" > "work/report/pak-indexes/$base.txt"
+          done < <(find work/paks-data work/paks-main -type f -name '*.pak' | sort)
+          cat work/report/pak-indexes/*.txt > work/report/all-asset-paths.txt
+          grep -Ei '\.(uasset|uexp|ubulk)$|UI|Menu|Settings|Graphics|Quality|Resolution|GameUserSettings|Widget' work/report/all-asset-paths.txt > work/report/ui-and-settings-candidates.txt || true
+          {
+            echo "# Bright Memory Unreal Pak inspection"
+            echo
+            echo "Original APK SHA256: $(cut -d' ' -f1 work/report/apk-sha256.txt)"
+            echo
+            echo "## Pak containers"
+            cat work/report/pak-files.txt
+            echo
+            echo "## Pak metadata"
+            cat work/report/pak-info.txt
+            echo
+            echo "## UI/settings asset candidates"
+            cat work/report/ui-and-settings-candidates.txt
+          } > work/report/REPORT.md
+
+      - name: Upload text-only inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: brightmemory-pak-index-report
+          path: |\n            work/report/\n            work/engine/libUE4.so\n          retention-days: 7
+ > work/report/libue4-apk-entry.txt
+          unzip -p "$APK" lib/arm64-v8a/libUE4.so > work/engine/libUE4.so
+          test -s work/engine/libUE4.so
+          file work/engine/libUE4.so | tee work/report/libue4-file.txt
+          sha256sum work/engine/libUE4.so | tee work/report/libue4-sha256.txt
+          readelf -h work/engine/libUE4.so > work/report/libue4-elf-header.txt
+          strings -a work/engine/libUE4.so | grep -Ei '4\\.27\\.|Unreal Engine|FProperty|FField|UStruct|UClass|UFunction|FNamePool|PropertyLink|Blueprint' | sort -u > work/report/libue4-reflection-strings.txt || true
+
       - name: Parse Pak indexes and enumerate game assets
         shell: bash
         run: |
