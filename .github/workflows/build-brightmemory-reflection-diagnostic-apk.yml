@@ -67,7 +67,7 @@ jobs:
           unzip -p BrightMemory-v1.34.apk lib/arm64-v8a/libUE4.so > patched/lib/arm64-v8a/libUE4.so
           cp dumper/libUE4Dump3r.so patched/lib/arm64-v8a/libUE4Dump3r.so
           patchelf --add-needed libUE4Dump3r.so patched/lib/arm64-v8a/libUE4.so
-          readelf -d patched/lib/arm64-v8a/libUE4.so | grep 'Shared library: \\[libUE4Dump3r.so\\]'
+          readelf -d patched/lib/arm64-v8a/libUE4.so | grep -F 'Shared library: [libUE4Dump3r.so]'
           readelf -h patched/lib/arm64-v8a/libUE4.so | grep -E 'Class:|Machine:'
 
       - name: Repack only the native library entries
@@ -80,7 +80,7 @@ jobs:
             lib/arm64-v8a/libUE4.so lib/arm64-v8a/libUE4Dump3r.so)
           unzip -p BrightMemory-v1.34-Reflection-Diagnostic-raw.apk lib/arm64-v8a/libUE4.so \
             > verify-libUE4.so
-          readelf -d verify-libUE4.so | grep 'Shared library: \\[libUE4Dump3r.so\\]'
+          readelf -d verify-libUE4.so | grep -F 'Shared library: [libUE4Dump3r.so]'
           unzip -t BrightMemory-v1.34-Reflection-Diagnostic-raw.apk | tail -n 2
 
       - name: Align and sign diagnostic APK
