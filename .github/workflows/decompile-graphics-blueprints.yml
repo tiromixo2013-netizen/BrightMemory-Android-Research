@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
+      - name: Check out analysis scripts
+        uses: actions/checkout@v4
+
       - name: Download verified APK parts
         uses: actions/download-artifact@v4
         with:
