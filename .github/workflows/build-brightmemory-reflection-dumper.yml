@@ -48,22 +48,17 @@ jobs:
           start = s.index('#include "Core/GameProfiles/Games/PES.h"')
           end = s.index('// increase if needed', start)
           s = s[:start] + '#include "Core/GameProfiles/Games/BrightMemoryProfile.h"\n\n' + s[end:]
-          s = re.sub(
-              r'IGameProfile \\*UE_Games\\[\\]\\s*\\{.*?\\};',
-              'IGameProfile *UE_Games[] { new BrightMemoryProfile() };',
-              s,
-              count=1,
-              flags=re.S,
-          )
-          s = re.sub(
-              r'DumpArgs dumperArgs = \\{.*?\\};',
-              'DumpArgs dumperArgs = { "", "", false, false, false, true, true };',
-              s,
-              count=1,
-          )
+          array_start = s.index('IGameProfile *UE_Games[]')
+          array_end = s.index('int UE_GamesCount', array_start)
+          s = s[:array_start] + 'IGameProfile *UE_Games[] { new BrightMemoryProfile() };\\n\\n' + s[array_end:]
+          old_args = 'DumpArgs dumperArgs = { "", "", false, true, true, true, true };'
+          new_args = 'DumpArgs dumperArgs = { "", "", false, false, false, true, true };'
+          if old_args not in s:
+              raise SystemExit("Original dumper flags not found")
+          s = s.replace(old_args, new_args, 1)
           if 'new BrightMemoryProfile()' not in s:
               raise SystemExit("BrightMemory profile registration failed")
-          if 'false, false, false, true, true' not in s:
+          if new_args not in s:
               raise SystemExit("Safe header-only dump flags were not applied")
           p.write_text(s)
           PY
