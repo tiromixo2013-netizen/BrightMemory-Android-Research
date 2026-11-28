@@ -1,0 +1,45 @@
+name: Bright Memory static ARM64 reflection anchors
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experimental/minimal-sgsr1-cas]
+    paths:
+      - 'scripts/analyze_bmi_ue4_reflection.py'
+      - '.github/workflows/static-reflection-anchors.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Download previously verified engine inspection artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46167697741
+          name: brightmemory-android-engine-and-pak-inspection
+          path: evidence
+
+      - name: Verify static reflection anchors
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s evidence/engine/libUE4.so
+          mkdir -p inspection
+          python3 scripts/analyze_bmi_ue4_reflection.py evidence/engine/libUE4.so --output inspection/anchors.json
+          cat inspection/anchors.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified anchor report
+        uses: actions/upload-artifact@v4
+        with:
+          name: brightmemory-v1.34-static-reflection-anchors
+          path: inspection/anchors.json
+          retention-days: 14
