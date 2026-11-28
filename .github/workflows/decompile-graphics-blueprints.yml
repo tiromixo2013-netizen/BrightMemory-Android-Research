@@ -56,6 +56,29 @@ jobs:
           PY
           test "$(find paks -name '*.pak' | wc -l)" -eq 9
 
+      - name: Build uncompressed PAK for target Blueprints
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup update stable
+          rustup default stable
+          cargo install --git https://github.com/trumank/repak --tag v0.2.3 --locked --features oodle repak_cli
+          mkdir -p loose
+          for pak in paks/*.pak; do
+            repak unpack "$pak" --output loose --quiet \
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_UMG*' \
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Shadows*' \
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_SSAO*' \
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_FPSLimb_Android*' \
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Screen*' \
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/MainMenu/Two/BMI_Menu_Seting_UMG*'
+          done
+          test -f loose/BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_UMG.uasset
+          repak pack loose
+          test -s loose.pak
+          mkdir -p loose-paks
+          mv loose.pak loose-paks/brightmemory-ui-uncompressed.pak
+
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4
         with:
@@ -90,7 +113,7 @@ jobs:
           for asset in "${assets[@]}"; do
             name="${asset##*/}"
             echo "===== $name =====" | tee "inspection/logs/$name.log"
-            if dotnet run --project "$project" -c Release --no-build -- graph paks "$asset" --engine 4.27 --format pseudo -o "inspection/blueprints/$name.pseudo.txt" >> "inspection/logs/$name.log" 2>&1; then
+            if dotnet run --project "$project" -c Release --no-build -- graph loose-paks "$asset" --engine 4.27 --format pseudo -o "inspection/blueprints/$name.pseudo.txt" >> "inspection/logs/$name.log" 2>&1; then
               code=0
             else
               code=$?
