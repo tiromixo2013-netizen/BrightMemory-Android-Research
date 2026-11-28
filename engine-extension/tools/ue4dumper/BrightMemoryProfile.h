@@ -130,10 +130,10 @@ public:
 
             p.UEnum.Names = 0x40;
 
-            p.UFunction.EFunctionFlags = 0xC0;
-            p.UFunction.NumParams = 0xC4;
-            p.UFunction.ParamSize = 0xC6;
-            p.UFunction.Func = 0xE8;
+            p.UFunction.EFunctionFlags = 0xB0;
+            p.UFunction.NumParams = 0xB4;
+            p.UFunction.ParamSize = 0xB6;
+            p.UFunction.Func = 0xD8;
 
             p.FField.ClassPrivate = 0x08;
             p.FField.Next = 0x20;
