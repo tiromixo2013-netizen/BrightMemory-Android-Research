@@ -1,6 +1,7 @@
 #pragma once
 
-#include "../GameProfiles/GameProfile.h"
+#include "../GameProfile.h"
+#include <cstring>
 
 // Bright Memory: Infinite Android v1.34, UE4.27, ARM64.
 // Static anchors and layout constants are derived from the exact verified
