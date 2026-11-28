@@ -34,6 +34,16 @@ jobs:
           cat parts/downloaded-package.part-* > BrightMemory-v1.34.apk
           echo "c35b05ac7b19fd087844de2b6261d33fbe103a6a5714c5e42d6101fab07881e4  BrightMemory-v1.34.apk" | sha256sum -c -
 
+      - name: Verify static ARM64 reflection anchors in original libUE4.so
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p engine inspection/static-reflection
+          unzip -p BrightMemory-v1.34.apk lib/arm64-v8a/libUE4.so > engine/libUE4.so
+          echo "94ee451ed42c4aee4c885aac3e6b6ccef2d3ab109e01a86b10e527c32c82b35e  engine/libUE4.so" | sha256sum -c -
+          python3 scripts/analyze_bmi_ue4_reflection.py engine/libUE4.so --output inspection/static-reflection/anchors.json
+          cat inspection/static-reflection/anchors.json >> "$GITHUB_STEP_SUMMARY"
+
       - name: Extract original PAK containers
         shell: bash
         run: |
