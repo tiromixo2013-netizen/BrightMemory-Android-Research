@@ -67,3 +67,12 @@ The native Android FPS choices found in this widget are 45/60/90/120. A 30 FPS o
 3. Add the agreed new controls to the original graphics page and bind each event to `UBMIGraphicsSettingsLibrary` with verified readback/capability gating.
 4. Preserve `UserSave` load/save behavior and existing localization/layout conventions.
 5. Cook for Android ARM64, rebuild/sign the APK, run package/asset validation, then test the settings in the actual game on the target device.
+
+
+## Mapping probe result
+
+A second read-only recovery pass used a public UE4.27 mapping from a different title (Lies of P) strictly as a compatibility probe. It produced the same widget-tree JSON and the same recovery counts as the no-mapping pass; it is not a matching Bright Memory mapping and must not be used to write or cook these assets.
+
+A game-matched mapping can be generated from live Unreal reflection data by tools such as UE4SS `DumpUSMAP` / `DumpJMAP`, but Android compatibility for this title is not established. The public UE Mobile Dumper advertises no-root APK injection, but its offsets are initialized to zero and its README says offsets must be obtained manually. The Android external dumper UnrealMemoryTools has an AutoFix path, but its README states that reading another process through `/proc/<pid>/mem` requires root or equivalent access. These are research leads, not verified drop-in solutions for this game/device.
+
+Therefore the current blocker remains a game-matched reflection mapping or a compatible runtime reflection dump. Do not substitute a mapping from another game.
