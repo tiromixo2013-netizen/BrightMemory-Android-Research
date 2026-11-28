@@ -18,6 +18,11 @@ jobs:
       - name: Check out project profile
         uses: actions/checkout@v4
 
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
       - name: Install pinned NDK
         shell: bash
         run: |
