@@ -90,7 +90,7 @@
       "methods": {
         "SGSR1": "retain_existing_project_SGSR1_path; target APK binary integration remains to be runtime-verified",
         "SGSR2": "official_UE4_27_source_variant_requires_temporal_AA_motion_history_and_project_shader_integration",
-        "FSR Mobile": "mobile_tuned_FSR1_spatial_path; exact source/version and UE4.27 Android shader integration must be pinned",
+        "FSR Mobile": "mobile-oriented FSR1 implementation/profile; pin exact source and port/compile Android shader before enabling",
         "Nearest": "native_UE4_spatial_upscale_shader_mode_or_custom_RDG_sampler",
         "Bilinear": "native_UE4_spatial_upscale_shader_mode_or_custom_RDG_sampler"
       },
@@ -255,10 +255,10 @@
       "section": "Frame Generation",
       "label": "AFME 1.0",
       "type": "boolean",
-      "integration_point": "Qualcomm Adreno Frame Motion Engine 1.0 integration; x2 output only",
+      "integration_point": "runtime-probed GL_QCOM_frame_extrapolation / glExtrapolateTex2DQCOM; single extrapolated future frame",
       "status": "blocked_until_UE4_27_Adreno610_compatible_AFME1_runtime_API_and_license_verified",
       "expose_control": false,
-      "note": "On/Off only; when enabled it is x2 only. Never show x3/x4 for AFME 1.0."
+      "note": "On/Off only; x2 only. Query the active game GL context for GL_QCOM_frame_extrapolation and resolve glExtrapolateTex2DQCOM. The extension is not guaranteed on Adreno 610. The public AOSP AFME layer is system_ext/framework integration, not a drop-in APK plugin."
     },
     {
       "id": "gles_frame_generation",
@@ -271,10 +271,10 @@
         "x3",
         "x4"
       ],
-      "integration_point": "independent OpenGL ES interpolation hook; separate from AFME 1.0 and camera reprojection",
-      "status": "algorithm_source_and_motion_depth_inputs_not_yet_verified",
+      "integration_point": "Mob-FGSR mobile interpolation algorithm ported from desktop OpenGL 4.3 to GLES 3.1 compute shaders, then integrated through UE4.27 render graph",
+      "status": "candidate_MobFGSR_source_found_GLES31_port_and_Adreno610_validation_required",
       "expose_control": false,
-      "note": "Must generate real intermediate frames using a compatible GLES algorithm and valid motion/depth data. No frame duplication, fake counters, or AFME aliasing."
+      "note": "Mob-FGSR is a candidate, not integrated. Upstream source documents OpenGL 4.3+; port shaders/resources to GLSL ES 3.10 and validate color/depth/motion-vector inputs on Adreno 610 before enabling x2/x3/x4."
     }
   ],
   "verified_binary_evidence": {
