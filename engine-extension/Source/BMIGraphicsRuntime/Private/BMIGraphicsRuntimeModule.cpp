@@ -3,6 +3,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/DefaultValueHelper.h"
+#include "BMIRuntimeUMGInjectionProbe.h"
 
 namespace BMIGraphicsRuntime
 {
@@ -509,8 +510,12 @@ public:
     virtual void StartupModule() override
     {
         UE_LOG(LogTemp, Log, TEXT("BMIGraphicsRuntime settings bridge registered."));
+        StartBMIRuntimeUMGInjectionProbe();
     }
-    virtual void ShutdownModule() override {}
+    virtual void ShutdownModule() override
+    {
+        StopBMIRuntimeUMGInjectionProbe();
+    }
 };
 
 IMPLEMENT_MODULE(FBMIGraphicsRuntimeModule, BMIGraphicsRuntime)

@@ -1,0 +1,26 @@
+name: Validate BMI runtime UMG API against UE4.27
+on:
+  pull_request:
+    paths:
+      - 'engine-extension/Source/BMIGraphicsRuntime/Private/BMIRuntimeUMGInjectionProbe.*'
+      - 'scripts/validate_bmi_umg_api.py'
+      - '.github/workflows/validate-bmi-umg-api.yml'
+  push:
+    branches: [test/runtime-umg-scrollbox-poc]
+    paths:
+      - 'engine-extension/Source/BMIGraphicsRuntime/Private/BMIRuntimeUMGInjectionProbe.*'
+      - 'scripts/validate_bmi_umg_api.py'
+      - '.github/workflows/validate-bmi-umg-api.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ue427-api-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned public UE4.27 reference headers
+        run: git clone --depth 1 https://github.com/jsuk10/UE4.27plus_Custom.git /tmp/ue427-reference
+      - name: Validate exact API declarations used by the probe
+        run: python3 scripts/validate_bmi_umg_api.py /tmp/ue427-reference

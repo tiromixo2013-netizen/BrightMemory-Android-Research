@@ -299,3 +299,28 @@ assert audit["implementation_status"]["fsr_mobile_adapter_registered"] is False
 assert audit["implementation_status"]["fsr_mobile_shader_compiled"] is False
 
 assert "SetPrimarySpatialUpscalerInterface is assign-once" in unified_cpp
+
+
+# Temporary runtime UMG injection proof: verify the target page and ScrollBox
+# are discovered at runtime and the marker is appended through UMG's panel API.
+umg_probe = read(ENGINE / "Source/BMIGraphicsRuntime/Private/BMIRuntimeUMGInjectionProbe.cpp")
+umg_header = read(ENGINE / "Source/BMIGraphicsRuntime/Private/BMIRuntimeUMGInjectionProbe.h")
+build_rules = read(ENGINE / "Source/BMIGraphicsRuntime/BMIGraphicsRuntime.Build.cs")
+module_source = read(ENGINE / "Source/BMIGraphicsRuntime/Private/BMIGraphicsRuntimeModule.cpp")
+for token in [
+    'TEXT("BMI_Graphics_UMG_C")',
+    'TEXT("ScrollBoxs")',
+    'ConstructWidget<UTextBlock>',
+    'GraphicsList->AddChild(Marker)',
+    'BMI_RuntimeInjectionProbe',
+    'TryInjectIntoGraphicsMenu',
+]:
+    assert token in umg_probe, f"UMG runtime injection proof missing: {token}"
+assert "UMG" in build_rules, "UMG module dependency missing"
+assert "SlateCore" in build_rules, "SlateCore dependency missing"
+assert "Marker->Font" in umg_probe, "UTextBlock font must use UE4.27 public Font property"
+assert "Marker->GetFont()" not in umg_probe, "UTextBlock::GetFont is not available in the target UE4.27 API"
+assert "StartBMIRuntimeUMGInjectionProbe();" in module_source
+assert "StopBMIRuntimeUMGInjectionProbe();" in module_source
+assert "StartBMIRuntimeUMGInjectionProbe" in umg_header
+assert "StopBMIRuntimeUMGInjectionProbe" in umg_header
