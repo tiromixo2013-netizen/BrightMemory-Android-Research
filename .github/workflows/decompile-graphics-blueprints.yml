@@ -149,6 +149,21 @@ jobs:
           # Keep the workflow green when a parser limitation is discovered; logs are the result.
           exit 0
 
+      - name: Recover original UMG widget trees and full Blueprint IR
+        shell: bash
+        run: |
+          set +e
+          project="parser/src/UE4Decompiler.Cli/UE4Decompiler.Cli.csproj"
+          mkdir -p inspection/recovered
+          dotnet run --project "$project" -c Release --no-build -- recover loose-paks \
+            --output inspection/recovered --engine 4.27 \
+            --filter '**/UISystem_BMI/Menu/**' --full-recovery --no-media --quiet --json \
+            > inspection/recovery-report.json 2> inspection/recovery-stderr.log
+          code=$?
+          echo "RECOVERY_EXIT_CODE=$code" | tee inspection/recovery-status.txt
+          # Keep partial recovery output for inspection even if some dependencies fail.
+          exit 0
+
       - name: Upload Blueprint decompilation results
         if: always()
         uses: actions/upload-artifact@v4
