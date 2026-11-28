@@ -9,7 +9,8 @@ public class BMIGraphicsRuntime : ModuleRules
         {
             "Core",
             "CoreUObject",
-            "Engine"
+            "Engine",
+            "UMG"
         });
         PrivateDependencyModuleNames.AddRange(new string[]
         {
