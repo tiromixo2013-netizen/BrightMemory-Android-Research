@@ -19,7 +19,7 @@ checks = {
     ),
     "WidgetTree": (
         "Engine/Source/Runtime/UMG/Public/Blueprint/WidgetTree.h",
-        [r"ConstructWidget\s*<WidgetT>\s*\("],
+        [r"template\s*<\s*typename\s+WidgetT\s*>\s*FORCEINLINE_DEBUGGABLE\s+WidgetT\*\s+ConstructWidget\s*\("],
     ),
     "PanelWidget": (
         "Engine/Source/Runtime/UMG/Public/Components/PanelWidget.h",
