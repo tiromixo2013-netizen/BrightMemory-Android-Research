@@ -162,6 +162,20 @@ jobs:
           code=$?
           echo "RECOVERY_EXIT_CODE=$code" | tee inspection/recovery-status.txt
           # Keep partial recovery output for inspection even if some dependencies fail.
+          # Test-only generic UE4.27 mapping from a different game. Never use this
+          # mapping for asset writes; it is only a read-only schema coverage probe.
+          mkdir -p mappings
+          curl -fsSL https://raw.githubusercontent.com/atenfyr/UAssetAPI/master/UAssetAPI.Tests/TestAssets/TestManyAssets/LiesOfP/LiesOfP.usmap \
+            -o mappings/LiesOfP-UE4.27.usmap
+          mkdir -p inspection/recovered-mapped
+          dotnet run --project "$project" -c Release --no-build -- recover loose-paks \
+            --output inspection/recovered-mapped --engine 4.27 \
+            --mapping mappings/LiesOfP-UE4.27.usmap \
+            --filter '**/UISystem_BMI/Menu/**' --full-recovery --no-media --quiet --json \
+            > inspection/recovery-mapped-report.json 2> inspection/recovery-mapped-stderr.log
+          mapped_code=$?
+          echo "MAPPED_RECOVERY_EXIT_CODE=$mapped_code" | tee inspection/recovery-mapped-status.txt
+          # Keep partial recovery output for inspection even if schemas do not match.
           exit 0
 
       - name: Upload Blueprint decompilation results
