@@ -76,3 +76,22 @@ A second read-only recovery pass used a public UE4.27 mapping from a different t
 A game-matched mapping can be generated from live Unreal reflection data by tools such as UE4SS `DumpUSMAP` / `DumpJMAP`, but Android compatibility for this title is not established. The public UE Mobile Dumper advertises no-root APK injection, but its offsets are initialized to zero and its README says offsets must be obtained manually. The Android external dumper UnrealMemoryTools has an AutoFix path, but its README states that reading another process through `/proc/<pid>/mem` requires root or equivalent access. These are research leads, not verified drop-in solutions for this game/device.
 
 Therefore the current blocker remains a game-matched reflection mapping or a compatible runtime reflection dump. Do not substitute a mapping from another game.
+
+
+## Static ARM64 reflection-anchor analysis (exact v1.34 library)
+
+A new read-only analyzer was run against the already verified original `libUE4.so` (SHA256 `94ee451ed42c4aee4c885aac3e6b6ccef2d3ab109e01a86b10e527c32c82b35e`, BuildID `09ae6051d345ede937255d6bd76abefbf6d2b7e8`). It confirmed:
+
+- Exported global object `GUObjectArray`: ELF virtual address `0xA80B9B8`, size 184 bytes, located in `.bss`.
+- `FNamePool` constructor and supporting methods are exported in `.dynsym`.
+- The constructor call sites consistently load one `FNamePool` singleton at ELF virtual address `0xA7C7680`; 25 ARM64 constructor call cross-references resolved to this same address.
+- The singleton and `GUObjectArray` both lie inside the library's `.bss` range.
+
+The runtime address is not the ELF virtual address by itself: it is the loaded `libUE4.so` base plus the reported ELF virtual address. The base must be verified from the live process mapping before any runtime access.
+
+Analyzer: `scripts/analyze_bmi_ue4_reflection.py`.
+The workflow `decompile-graphics-blueprints.yml` now extracts the exact original library, verifies its SHA256, and reruns this analysis into `inspection/static-reflection/anchors.json`.
+
+### What this establishes — and what it does not
+
+This removes the need to guess the two global anchors for this exact library build. It does **not** yet prove the complete `FUObjectArray` traversal layout, every `FNamePool`/property offset, runtime reflection access, or generation of a valid game-matched `.usmap`. No runtime dumper has been injected and no game process has been read. The next implementation step is to validate the UE4.27 ARM64 object/property layout and build a read-only runtime reflection dumper using these verified anchors; only then can a game-specific mapping be emitted and checked against the recovered unversioned packages.
