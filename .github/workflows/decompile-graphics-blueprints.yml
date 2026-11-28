@@ -71,7 +71,13 @@ jobs:
               --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_SSAO*' \
               --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_FPSLimb_Android*' \
               --include 'BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_Screen*' \
-              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/MainMenu/Two/BMI_Menu_Seting_UMG*'
+              --include 'BMI_Mobile/Content/UISystem_BMI/Menu/**' \\
+              --include 'BMI_Mobile/Content/UISystem_BMI_Mobile/DIY/UMG/MUI_DIY_Base*' \\
+              --include 'BMI_Mobile/Content/PlayerBP/Blueprints/BMI_Save*' \\
+              --include 'BMI_Mobile/Content/PlayerBP/Blueprints/UserSave*' \\
+              --include 'BMI_Mobile/Content/BP/SaveSystem/BMFunctionLibrary*' \\
+              --include 'BMI_Mobile/Content/BP/SaveSystem/GamePlaySaveSystem*' \\
+              --include 'BMI_Mobile/Content/UISystem_BMI_Mobile/UserLogin/Config/SaveAge*'
           done
           test -f loose/BMI_Mobile/Content/UISystem_BMI/Menu/Seting/Graphics/BMI_Graphics_UMG.uasset
           repak pack loose
@@ -93,6 +99,8 @@ jobs:
           project="parser/src/UE4Decompiler.Cli/UE4Decompiler.Cli.csproj"
           # CUE4Parse loads this transitive runtime assembly while mounting UE4 PAK indexes.
           dotnet add "$project" package CommunityToolkit.HighPerformance --version 8.4.0
+          dotnet add "$project" package NAudio.Core --version 2.2.1
+          dotnet add "$project" package FixedMathSharp --version 1.3.3
           dotnet build "$project" -c Release
 
       - name: Decompile original graphics Blueprint bytecode
