@@ -317,6 +317,9 @@ for token in [
 ]:
     assert token in umg_probe, f"UMG runtime injection proof missing: {token}"
 assert "UMG" in build_rules, "UMG module dependency missing"
+assert "SlateCore" in build_rules, "SlateCore dependency missing"
+assert "Marker->Font" in umg_probe, "UTextBlock font must use UE4.27 public Font property"
+assert "Marker->GetFont()" not in umg_probe, "UTextBlock::GetFont is not available in the target UE4.27 API"
 assert "StartBMIRuntimeUMGInjectionProbe();" in module_source
 assert "StopBMIRuntimeUMGInjectionProbe();" in module_source
 assert "StartBMIRuntimeUMGInjectionProbe" in umg_header
