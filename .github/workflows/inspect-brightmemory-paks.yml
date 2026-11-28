@@ -65,12 +65,39 @@ jobs:
         run: |
           set -euo pipefail
           APK=work/apk/brightmemory-original.apk
-          unzip -p "$APK" assets/data > work/apk/assets-data.zip
-          unzip -p "$APK" assets/main.obb.png > work/apk/main-obb.zip
-          7z x -y -owork/paks-data work/apk/assets-data.zip '*.pak' > work/report/extract-data-paks.txt
-          7z x -y -owork/paks-main work/apk/main-obb.zip '*.pak' > work/report/extract-main-pak.txt
+          unzip -l "$APK" > work/report/apk-entries.txt
+          grep -Ei 'assets/(data|main)|[.]pak$|obb' work/report/apk-entries.txt > work/report/container-candidates.txt || true
+          unzip -p "$APK" assets/data > work/apk/assets-data.bin || true
+          unzip -p "$APK" assets/main.obb.png > work/apk/main-obb.bin || true
+          file work/apk/assets-data.bin work/apk/main-obb.bin | tee work/report/container-file-types.txt
+          7z l work/apk/assets-data.bin > work/report/assets-data-listing.txt 2>&1 || true
+          7z l work/apk/main-obb.bin > work/report/main-obb-listing.txt 2>&1 || true
+          python3 - <<'PY'
+          import zipfile, pathlib, shutil
+          sources = [
+              (pathlib.Path("work/apk/assets-data.bin"), pathlib.Path("work/paks-data")),
+              (pathlib.Path("work/apk/main-obb.bin"), pathlib.Path("work/paks-main")),
+          ]
+          found = 0
+          for src, dest in sources:
+              dest.mkdir(parents=True, exist_ok=True)
+              if not src.exists() or src.stat().st_size == 0:
+                  continue
+              try:
+                  with zipfile.ZipFile(src) as z:
+                      for item in z.infolist():
+                          if item.filename.lower().endswith(".pak") and not item.is_dir():
+                              target = dest / pathlib.Path(item.filename).name
+                              with z.open(item) as inp, target.open("wb") as out:
+                                  shutil.copyfileobj(inp, out)
+                              found += 1
+              except zipfile.BadZipFile:
+                  pass
+          if found == 0:
+              raise SystemExit("No PAK files found in APK embedded containers; inspect container-candidates and file listings")
+          print(f"Extracted {found} PAK files")
+          PY
           find work/paks-data work/paks-main -type f -name '*.pak' -printf '%p %s bytes\\n' | sort > work/report/pak-files.txt
-          test "$(find work/paks-data work/paks-main -type f -name '*.pak' | wc -l)" -ge 1
 
       - name: Parse Pak indexes and enumerate game assets
         shell: bash
